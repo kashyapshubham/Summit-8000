@@ -30,7 +30,39 @@ export interface ClimberState {
   heading: number;
   /** Sender's clock when the state was sampled, in ms. Only compared against the same sender. */
   t: number;
+  /** What the climber is doing, for animation (see ClimberAction). Optional for older clients. */
+  act?: ClimberAction;
+  /** Visible gear as a bitmask (see GearBits). */
+  gear?: number;
+  /** The anchor the climber is clipped to, drawn as a rope. */
+  anchor?: [number, number, number];
 }
+
+/** What a climber is doing, so other players can animate it. */
+export const ClimberAction = {
+  Idle: 0,
+  Walk: 1,
+  Climb: 2,
+  Rest: 3,
+  Fall: 4,
+  Crevasse: 5,
+  Collapsed: 6,
+  Tent: 7,
+  Hanging: 8,
+  Summit: 9,
+} as const;
+export type ClimberAction = (typeof ClimberAction)[keyof typeof ClimberAction];
+
+/** Gear that shows on the climber model. */
+export const GearBits = {
+  iceAxe: 1,
+  crampons: 2,
+  oxygen: 4,
+  rope: 8,
+  helmet: 16,
+  downSuit: 32,
+  headlampOn: 64,
+} as const;
 
 /** Player identity shared via presence when joining a room. */
 export interface PlayerInfo {
@@ -68,7 +100,7 @@ export function parseClimberState(payload: unknown): ClimberState | null {
   if (typeof p.id !== 'string' || p.id.length === 0 || p.id.length > 64) return null;
   if (typeof p.name !== 'string') return null;
   if (![p.x, p.y, p.z, p.heading, p.t].every(isFiniteNumber)) return null;
-  return {
+  const state: ClimberState = {
     id: p.id,
     name: sanitizeName(p.name),
     x: p.x as number,
@@ -77,6 +109,16 @@ export function parseClimberState(payload: unknown): ClimberState | null {
     heading: p.heading as number,
     t: p.t as number,
   };
+  if (Number.isInteger(p.act) && (p.act as number) >= 0 && (p.act as number) <= 9) {
+    state.act = p.act as ClimberAction;
+  }
+  if (Number.isInteger(p.gear) && (p.gear as number) >= 0 && (p.gear as number) < 1024) {
+    state.gear = p.gear as number;
+  }
+  if (Array.isArray(p.anchor) && p.anchor.length === 3 && p.anchor.every(isFiniteNumber)) {
+    state.anchor = [p.anchor[0], p.anchor[1], p.anchor[2]] as [number, number, number];
+  }
+  return state;
 }
 
 /** Short random id for a player session or a new room. */
