@@ -1,0 +1,72 @@
+name: Build and deploy to Hostinger
+
+# Builds the game in the cloud, so nothing has to be installed on your computer.
+#
+# Every push: builds the site and saves it as a downloadable artifact
+#   ("summit-8000-site"), ready to upload through Hostinger File Manager.
+# Push to main (or "Run workflow" on main): also uploads it to Hostinger over FTP,
+#   if the FTP secrets are set.
+#
+# Repository secrets (Settings > Secrets and variables > Actions > Secrets):
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY   Supabase project URL and publishable key
+#   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD      Hostinger FTP account (hPanel > Files > FTP Accounts)
+# Optional repository variables (same page > Variables):
+#   FTP_SERVER_DIR   folder on the server, default "public_html/" (must end with "/")
+#   FTP_PROTOCOL     "ftps" (default) or "ftp" if the secure connection fails
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - name: Report which multiplayer mode was built
+        run: |
+          if [ -n "$VITE_SUPABASE_URL" ] && [ -n "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "::notice::Built with Supabase Realtime: players on different computers can see each other."
+          else
+            echo "::warning::Supabase secrets are not set, so this build uses local mode (tabs in one browser only). Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then re-run."
+          fi
+
+      - name: Save the site as a downloadable zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: summit-8000-site
+          path: client/dist/
+          retention-days: 30
+
+      - name: Upload to Hostinger over FTP
+        if: github.ref == 'refs/heads/main' && env.FTP_SERVER != ''
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: client/dist/
+          server-dir: ${{ vars.FTP_SERVER_DIR || 'public_html/' }}
+
+      - name: Skip note
+        if: github.ref == 'refs/heads/main' && env.FTP_SERVER == ''
+        run: echo "::notice::FTP secrets are not set, so nothing was uploaded. Download the summit-8000-site artifact and upload it with File Manager instead."

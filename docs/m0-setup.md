@@ -43,7 +43,9 @@ Other commands:
    - the **publishable / anon** key
 3. In **Realtime > Settings**, leave "Allow public access to channels" turned on (the default), so the game can join channels without logins. M0 has no accounts yet.
 
-Then create `client/.env.local` (it is git-ignored, so it never gets committed):
+If you only deploy through GitHub Actions, put these two values in GitHub secrets instead (section 3) and skip the rest of this section.
+
+To use them on your computer, create `client/.env.local` (it is git-ignored, so it never gets committed):
 
 ```bash
 cp client/.env.example client/.env.local
@@ -71,21 +73,46 @@ A moving climber sends 10 updates per second (1 per second when standing still).
 
 ## 3. Deploy to Hostinger Cloud Startup
 
-The keys are baked into the JavaScript at build time, so build on your computer with `client/.env.local` filled in:
+You don't need to build anything on your computer: GitHub Actions builds the game for you (`.github/workflows/deploy.yml`). The Supabase keys are baked into the JavaScript at build time, so they go into GitHub secrets.
 
-```bash
-npm run build
-```
+### Add the secrets (once)
 
-Upload **the contents of** `client/dist/` (not the folder itself) to your site:
+In GitHub, open the repository's **Settings > Secrets and variables > Actions**, and on the **Secrets** tab click **New repository secret** for each of these:
 
-- **hPanel > Websites > your site > File Manager**, open `public_html` (or a subfolder such as `public_html/play/`), and upload `index.html` and the `assets/` folder. Or use FTP with the details from hPanel.
-- The build uses relative paths, so it works in the root or in any subfolder.
+| Secret                   | Where to find it                                            |
+| ------------------------ | ----------------------------------------------------------- |
+| `VITE_SUPABASE_URL`      | Supabase: Project Settings > API > Project URL              |
+| `VITE_SUPABASE_ANON_KEY` | Supabase: Project Settings > API > publishable / anon key   |
+| `FTP_SERVER`             | hPanel: Files > FTP Accounts, the FTP IP or hostname        |
+| `FTP_USERNAME`           | same page, the FTP username                                 |
+| `FTP_PASSWORD`           | same page; use **Change FTP password** if you don't know it |
+
+The FTP secrets are optional: without them, use option B below.
+
+Optional **Variables** (same page, Variables tab): `FTP_SERVER_DIR` if the game should go somewhere other than `public_html/` (for example `public_html/play/`, always ending in `/`), and `FTP_PROTOCOL` set to `ftp` if the upload fails with a TLS error.
+
+### Option A: automatic upload over FTP
+
+Every push to `main` builds the game and uploads it to your site. To deploy without a new commit, open **Actions > Build and deploy to Hostinger > Run workflow** on `main`.
+
+### Option B: upload the zip yourself
+
+Every push (on any branch) saves the built site as an artifact.
+
+1. Open **Actions**, click the latest **Build and deploy to Hostinger** run, and download **summit-8000-site** under Artifacts. It's a zip containing `index.html` and an `assets/` folder.
+2. In **hPanel > Websites > your site > File Manager**, open `public_html` (or a subfolder), upload the zip, right-click it and choose **Extract**, then delete the zip.
+
+If you added the secrets after a run, click **Re-run all jobs** so the new build includes them.
+
+### After uploading
+
 - Make sure the site has HTTPS turned on (hPanel > Security > SSL). Browsers need it for secure WebSockets.
+- The build uses relative paths, so it works in the root or in any subfolder.
+- Open `https://yourdomain.com/?room=test`, and send the same link to a friend. The HUD should say **Network: Supabase Realtime**. If it says **Local**, the Supabase secrets were missing when the site was built.
 
-Open `https://yourdomain.com/?room=test`, and send the same link to a friend.
+### Building on your own computer instead
 
-When you push a new version, rebuild and upload again. A GitHub Action that builds and uploads automatically can come in a later milestone.
+If you have the space, `npm run build` with `client/.env.local` filled in produces the same files in `client/dist/`.
 
 ## 4. Swapping to a VPS server later
 
