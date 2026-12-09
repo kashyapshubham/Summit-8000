@@ -1,0 +1,13 @@
+{
+  "name": "@summit/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Rules, constants and network message types shared by the client and a future server.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
