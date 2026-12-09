@@ -1,0 +1,20 @@
+{
+  "name": "@summit/client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.39.0",
+    "@summit/shared": "*",
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

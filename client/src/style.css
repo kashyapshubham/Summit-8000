@@ -1,0 +1,100 @@
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: #0f172a;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #9cc3e6;
+}
+#game {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+.panel {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.18);
+  padding: 16px 18px;
+}
+.lobby {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lobby h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+.lobby label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.lobby input {
+  font: inherit;
+  font-weight: 400;
+  padding: 8px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: 6px;
+  background: #1e3a8a;
+  color: white;
+  padding: 9px 12px;
+}
+.hud button {
+  padding: 2px 8px;
+  font-size: 0.8rem;
+}
+.hud {
+  top: 12px;
+  left: 12px;
+  font-size: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+}
+.hud ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.sub,
+.hint {
+  margin: 0;
+  color: #475569;
+  font-size: 0.8rem;
+}
+.error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+[hidden] {
+  display: none !important;
+}

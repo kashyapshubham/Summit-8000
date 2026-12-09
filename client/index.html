@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Summit 8000</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Summit 8000 game view"></canvas>
+
+    <form id="lobby" class="panel lobby" autocomplete="off">
+      <h1>Summit 8000</h1>
+      <p class="sub">M0 prototype: climb the test slope with a friend.</p>
+      <label>
+        Nickname
+        <input id="name" name="name" maxlength="16" required placeholder="Tenzing" />
+      </label>
+      <label>
+        Room
+        <input id="room" name="room" maxlength="32" pattern="[a-zA-Z0-9\-]+" required />
+      </label>
+      <button type="submit">Join the climb</button>
+      <p id="lobby-error" class="error" role="alert" hidden></p>
+      <p class="hint">Send the same room name (or the link after you join) to a friend.</p>
+    </form>
+
+    <div id="hud" class="panel hud" hidden>
+      <div>
+        <strong>Room</strong> <span id="hud-room"></span>
+        <button id="copy-link" type="button">Copy link</button>
+      </div>
+      <div><strong>Altitude</strong> <span id="hud-alt"></span> m</div>
+      <div><strong>Network</strong> <span id="hud-net"></span></div>
+      <div><strong>Climbers</strong></div>
+      <ul id="hud-players"></ul>
+      <p class="hint">WASD or arrows to move. Shift to hurry. Drag to look around.</p>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
