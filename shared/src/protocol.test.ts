@@ -44,3 +44,15 @@ describe('randomId', () => {
     expect(randomId()).not.toBe(randomId());
   });
 });
+
+describe('optional climber fields', () => {
+  const base = { id: 'abc', name: 'T', x: 1, y: 2, z: 3, heading: 0, t: 1 };
+  it('keeps valid action, gear and anchor', () => {
+    const s = parseClimberState({ ...base, act: 2, gear: 5, anchor: [1, 2, 3] });
+    expect(s).toMatchObject({ act: 2, gear: 5, anchor: [1, 2, 3] });
+  });
+  it('drops invalid optional fields but keeps the state', () => {
+    const s = parseClimberState({ ...base, act: 99, gear: 'x', anchor: [1, 'a', 3] });
+    expect(s).toEqual(base);
+  });
+});
