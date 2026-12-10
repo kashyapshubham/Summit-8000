@@ -20,6 +20,7 @@ import {
   GearBits,
   IDLE_SEND_RATE_HZ,
   INTERPOLATION_DELAY_MS,
+  LADDERS,
   O2_PER_BOTTLE,
   SEND_RATE_HZ,
   SPAWN_Z,
@@ -909,6 +910,8 @@ export class Game {
         return 'Technical ground. E: place an anchor so a fall is caught.';
       return 'Technical ground: climbing.';
     }
+    const near = this.nearCrevasseHint();
+    if (near) return near;
     if (p.z > -66 && p.z < -26 && !this.revealed.size)
       return 'Crevasse field. Q: probe ahead with your axe. Use the ladder.';
     if (this.vitals.o2Gas > 0 && this.vitals.o2Flow === 0 && has(this.loadout, 'oxygenMask'))
@@ -917,6 +920,27 @@ export class Game {
     if (this.vitals.hydration < 30 && this.drinks > 0) return 'Thirsty. G: drink.';
     if (this.vitals.stamina < 25) return 'C: sit and rest.';
     return '';
+  }
+
+  /** When standing at the lip of a visible crevasse, point the way to the ladder. */
+  private nearCrevasseHint(): string {
+    const p = this.local.position;
+    if (onLadder(p.x, p.z)) return 'On the ladder. Keep walking straight across.';
+    const c = crevasseAt(p.x, p.z, 4);
+    if (!c || (c.hidden && !this.revealed.has(c.id))) return '';
+    const ladder = LADDERS.find((l) => l.crevasseId === c.id);
+    if (!ladder) {
+      return 'Crevasse ahead. It is short: walk around one end (it is too wide to jump).';
+    }
+    const dx = ladder.x - p.x;
+    if (Math.abs(dx) < ladder.width / 2) {
+      return 'Ladder ahead. Walk straight across it (W).';
+    }
+    // Left or right as the player sees it, from the camera.
+    const camF = p.subtract(this.camera.position);
+    const camRightX = camF.z / (Math.hypot(camF.x, camF.z) || 1);
+    const side = dx * camRightX > 0 ? 'right' : 'left';
+    return `Crevasse! You can't jump it. The ladder is ${Math.round(Math.abs(dx))} m to your ${side} (orange glowing posts). Walk along the edge to it.`;
   }
 
   /** Lose footing. Clipped to an anchor: a short fall onto the rope. Otherwise: a slide. */

@@ -157,36 +157,57 @@ export class World {
     const mat = new StandardMaterial('ladder', this.scene);
     mat.diffuseColor = new Color3(0.75, 0.77, 0.8);
     mat.specularColor = new Color3(0.5, 0.5, 0.5);
+    const postMat = new StandardMaterial('ladder-post', this.scene);
+    postMat.diffuseColor = new Color3(1, 0.45, 0.05);
+    postMat.emissiveColor = new Color3(0.9, 0.35, 0.02); // glows through storms and darkness
+    const lineMat = new StandardMaterial('handline', this.scene);
+    lineMat.diffuseColor = new Color3(0.95, 0.3, 0.2);
+    lineMat.emissiveColor = new Color3(0.5, 0.1, 0.05);
     for (const l of LADDERS) {
-      const y = heightAt(l.x, l.z) + 0.12;
+      // The ladder spans the slope, so tilt it to rest on both lips.
+      const z0 = l.z - 2.4;
+      const z1 = l.z + 2.4;
+      const y0 = heightAt(l.x, z0) + 0.12;
+      const y1 = heightAt(l.x, z1) + 0.12;
+      const tilt = -Math.atan2(y1 - y0, z1 - z0);
+      const len = Math.hypot(z1 - z0, y1 - y0);
+      const midY = (y0 + y1) / 2;
       for (const side of [-1, 1]) {
         const rail = CreateBox(
           'ladder-rail',
-          { width: 0.06, height: 0.06, depth: 4.4 },
+          { width: 0.07, height: 0.07, depth: len },
           this.scene,
         );
-        rail.position.set(l.x + (side * l.width) / 2, y, l.z);
+        rail.position.set(l.x + (side * l.width) / 2, midY, l.z);
+        rail.rotation.x = tilt;
         rail.material = mat;
       }
-      for (let i = -2; i <= 2; i += 0.4) {
+      for (let t = 0; t <= 1.0001; t += 0.1) {
         const rung = CreateBox(
           'ladder-rung',
-          { width: l.width, height: 0.04, depth: 0.04 },
+          { width: l.width, height: 0.05, depth: 0.05 },
           this.scene,
         );
-        rung.position.set(l.x, y, l.z + i);
+        rung.position.set(l.x, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t);
         rung.material = mat;
       }
-      // Fixed hand lines either side of the ladder.
-      const lineMat = new StandardMaterial('handline', this.scene);
-      lineMat.diffuseColor = new Color3(0.95, 0.3, 0.2);
+      // Tall glowing posts at both ends with hand lines between them.
       for (const side of [-1, 1]) {
-        const line = CreateCylinder('handline', { height: 5, diameter: 0.025 }, this.scene);
-        line.rotation.x = Math.PI / 2;
-        line.position.set(l.x + side * (l.width / 2 + 0.1), y + 0.9, l.z);
+        for (const [z, y] of [
+          [z0, y0],
+          [z1, y1],
+        ] as const) {
+          const post = CreateCylinder('ladder-post', { height: 2.4, diameter: 0.1 }, this.scene);
+          post.position.set(l.x + side * (l.width / 2 + 0.15), y + 1.1, z);
+          post.material = postMat;
+        }
+        const line = CreateCylinder('handline', { height: len, diameter: 0.03 }, this.scene);
+        line.rotation.x = Math.PI / 2 + tilt;
+        line.position.set(l.x + side * (l.width / 2 + 0.15), midY + 1, l.z);
         line.material = lineMat;
       }
     }
+    this.label('Ladder: cross here', LADDERS[0]!.x, LADDERS[0]!.z - 4, 3.2);
   }
 
   /** Camp 4: a few expedition tents on the flat. */

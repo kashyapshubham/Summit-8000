@@ -197,7 +197,7 @@ export const CREVASSES: readonly Crevasse[] = (() => {
   return list;
 })();
 
-export const LADDERS: readonly Ladder[] = [{ crevasseId: 0, x: 0, z: -48, width: 1.4 }];
+export const LADDERS: readonly Ladder[] = [{ crevasseId: 0, x: 0, z: -48, width: 2 }];
 
 /** Signed distances of (x, z) from a crevasse's centre along and across its axis. */
 function localCoords(c: Crevasse, x: number, z: number): { along: number; across: number } {
@@ -221,5 +221,5 @@ export function crevasseAt(x: number, z: number, margin = 0): Crevasse | null {
 
 /** True when (x, z) is on a ladder over a crevasse. */
 export function onLadder(x: number, z: number): boolean {
-  return LADDERS.some((l) => Math.abs(x - l.x) <= l.width / 2 && Math.abs(z - l.z) <= 2);
+  return LADDERS.some((l) => Math.abs(x - l.x) <= l.width / 2 && Math.abs(z - l.z) <= 2.4);
 }
