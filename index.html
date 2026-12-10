@@ -4,14 +4,63 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Summit 8000</title>
-    <script type="module" crossorigin src="./assets/index-3aRTJ6pE.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-8QtA6wAw.css">
+    <script type="module" crossorigin src="./assets/index-BA6n_DB6.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-ChbtqzdS.css">
   </head>
   <body>
     <canvas id="game" aria-label="Summit 8000 game view"></canvas>
     <div id="fx-vignette" aria-hidden="true"></div>
 
-    <form id="lobby" class="panel lobby" autocomplete="off">
+    <section id="title" class="title-screen">
+      <div class="title-inner">
+        <h1>SUMMIT <span>8000</span></h1>
+        <p class="tagline">Survive the death zone. Stand on top of the world.</p>
+        <div class="title-buttons">
+          <button type="button" id="btn-missions" class="big">Missions</button>
+          <button type="button" id="btn-free" class="big secondary">Climb with friends</button>
+          <button type="button" id="btn-howto" class="big secondary">How to play</button>
+        </div>
+        <div id="title-rank" class="rank-badge"></div>
+        <div class="ad-slot" data-slot="menu" hidden></div>
+      </div>
+      <button type="button" id="btn-mute" class="mute" aria-label="Sound on or off">🔊</button>
+    </section>
+
+    <section id="missions" class="panel missions" hidden>
+      <header>
+        <button type="button" id="missions-back" class="secondary">← Back</button>
+        <h2>Missions</h2>
+        <div id="missions-stats" class="missions-stats"></div>
+      </header>
+      <div id="mission-list" class="mission-list"></div>
+      <div class="ad-slot" data-slot="menu" hidden></div>
+    </section>
+
+    <section id="howto" class="panel howto" hidden>
+      <h2>How to play</h2>
+      <ul>
+        <li>
+          <b>Pack your bag.</b> Everything weighs something. Too heavy and you tire fast; forget the
+          wrong thing and you freeze, slip or suffocate.
+        </li>
+        <li>
+          <b>Watch your body.</b> Stamina, oxygen (SpO₂), warmth, food, water and health. Eat (F),
+          drink (G), rest (C), turn up your oxygen (]).
+        </li>
+        <li>
+          <b>Climb.</b> WASD to move, drag the mouse to look. Steep ice needs an ice axe and
+          crampons. Place anchors (E) so a fall is caught; hold Space to self-arrest.
+        </li>
+        <li><b>Crevasses.</b> Probe ahead (Q). Cross the big one on the ladder.</li>
+        <li>
+          <b>Follow the yellow beacons.</b> The arrow at the top shows the way to your objective.
+        </li>
+        <li><b>Esc</b> pauses the game.</li>
+      </ul>
+      <button type="button" id="howto-back" class="big">Got it</button>
+    </section>
+
+    <form id="lobby" class="panel lobby" autocomplete="off" hidden>
       <h1>Summit 8000</h1>
       <p class="sub">Summit push: Camp 4 (7,950 m) to the top (8,849 m) and back.</p>
       <label>
@@ -25,9 +74,11 @@
       <button type="submit">Go to Camp 4</button>
       <p id="lobby-error" class="error" role="alert" hidden></p>
       <p class="hint">Send the same room name (or the link after you join) to a friend.</p>
+      <button type="button" id="lobby-back" class="secondary">← Back</button>
     </form>
 
     <section id="gear" class="panel gear" hidden>
+      <div id="gear-brief" class="gear-brief" hidden></div>
       <header class="gear-head">
         <div>
           <h2>Pack for the summit push</h2>
@@ -73,6 +124,41 @@
       <div><strong>Climbers</strong></div>
       <ul id="hud-players"></ul>
     </div>
+
+    <div id="tracker" class="tracker" hidden>
+      <div class="tracker-title"><span id="tr-title"></span><span id="tr-time"></span></div>
+      <div class="tracker-obj">
+        <span id="tr-arrow" class="arrow">▲</span>
+        <div>
+          <div id="tr-objective"></div>
+          <div id="tr-progress" class="tr-progress"></div>
+        </div>
+        <span id="tr-dist" class="dist"></span>
+      </div>
+    </div>
+
+    <section id="pause" class="pause" hidden>
+      <div class="panel pause-box">
+        <h2>Paused</h2>
+        <button type="button" id="pause-resume" class="big">Resume</button>
+        <button type="button" id="pause-restart" class="big secondary">Restart</button>
+        <button type="button" id="pause-quit" class="big secondary">Quit to menu</button>
+      </div>
+    </section>
+
+    <section id="mresult" class="panel mresult" hidden>
+      <h2 id="mr-title"></h2>
+      <div id="mr-stars" class="stars"></div>
+      <p id="mr-reason"></p>
+      <ul id="mr-lines" class="star-lines"></ul>
+      <div id="mr-score" class="score"></div>
+      <div class="row">
+        <button type="button" id="mr-retry" class="big secondary">Retry</button>
+        <button type="button" id="mr-next" class="big">Next mission</button>
+      </div>
+      <button type="button" id="mr-menu" class="secondary">Mission list</button>
+      <div class="ad-slot" data-slot="results" hidden></div>
+    </section>
 
     <div id="play" hidden>
       <div id="status" class="panel status">
@@ -136,7 +222,7 @@
           <li><kbd>Q</kbd> probe for crevasses · <kbd>C</kbd> sit and rest</li>
           <li><kbd>F</kbd> eat · <kbd>G</kbd> drink (melt snow in tent)</li>
           <li><kbd>[</kbd> <kbd>]</kbd> oxygen flow · <kbd>R</kbd> medical kit</li>
-          <li><kbd>T</kbd> pitch / pack tent</li>
+          <li><kbd>T</kbd> pitch / pack tent · <kbd>H</kbd> share oxygen · <kbd>Esc</kbd> pause</li>
         </ul>
         <div class="row">
           <button type="button" id="btn-retreat" class="secondary">End expedition in camp</button>
@@ -150,6 +236,7 @@
       <p id="out-text"></p>
       <dl id="out-stats"></dl>
       <button type="button" id="out-again" class="big">Pack again</button>
+      <div class="ad-slot" data-slot="results" hidden></div>
     </section>
 
   </body>
