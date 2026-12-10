@@ -44,10 +44,20 @@ const ITEM_COLORS: Partial<Record<GearId, string>> = {
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** Mission rules shown on the packing screen. */
+export interface PackRules {
+  title: string;
+  brief: string;
+  objectives: string[];
+  required: GearId[];
+  forbidden: GearId[];
+}
+
 /** The packing screen: pick gear within the pack's weight and slot limits. */
 export class GearScreen {
   private loadout: Loadout;
   private root = $<HTMLElement>('gear');
+  private rules: PackRules | null = null;
   onStart: (loadout: Loadout) => void = () => {};
 
   constructor(private readonly weatherSeed: () => number) {
@@ -61,14 +71,45 @@ export class GearScreen {
     $('gear-recommended').addEventListener('click', () => this.set({ ...RECOMMENDED_LOADOUT }));
     $('gear-empty').addEventListener('click', () => this.set({}));
     $('gear-start').addEventListener('click', () => {
+      if (this.missing().length) return;
       this.hide();
       this.onStart({ ...this.loadout });
     });
   }
 
-  show(): void {
+  show(rules: PackRules | null = null): void {
+    this.rules = rules;
+    if (rules) {
+      // Take out anything the mission forbids.
+      let l = { ...this.loadout };
+      for (const id of rules.forbidden) delete l[id];
+      for (const id of rules.required) if (!count(l, id)) l = addItem(l, id);
+      this.loadout = l;
+    }
+    const brief = $('gear-brief');
+    brief.hidden = !rules;
+    if (rules) {
+      brief.innerHTML = `<h2></h2><p></p><ol></ol>`;
+      brief.querySelector('h2')!.textContent = rules.title;
+      brief.querySelector('p')!.textContent = rules.brief;
+      brief.querySelector('ol')!.replaceChildren(
+        ...rules.objectives.map((o) => {
+          const li = document.createElement('li');
+          li.textContent = o;
+          return li;
+        }),
+      );
+    }
     this.root.hidden = false;
     this.render();
+  }
+
+  private missing(): GearId[] {
+    return (this.rules?.required ?? []).filter((id) => !count(this.loadout, id));
+  }
+
+  private forbidden(id: GearId): boolean {
+    return this.rules?.forbidden.includes(id) ?? false;
   }
 
   hide(): void {
@@ -123,9 +164,17 @@ export class GearScreen {
       grid.append(cell);
     }
 
+    const missing = this.missing();
+    const start = $<HTMLButtonElement>('gear-start');
+    start.disabled = missing.length > 0;
+    start.textContent = this.rules ? 'Start mission' : 'Leave Camp 4 and climb';
     const warnings = $('gear-warnings');
+    const notes = [
+      ...missing.map((id) => `This mission needs: ${GEAR[id].name}.`),
+      ...loadoutWarnings(l).filter((w) => !(this.rules?.forbidden.length && /oxygen/i.test(w))),
+    ];
     warnings.replaceChildren(
-      ...loadoutWarnings(l).map((w) => {
+      ...notes.map((w) => {
         const li = document.createElement('li');
         li.textContent = w;
         return li;
@@ -156,7 +205,10 @@ export class GearScreen {
     const n = count(this.loadout, id);
     const row = document.createElement('div');
     row.className = `gear-row${n ? ' packed' : ''}`;
-    const reason = cannotAdd(this.loadout, id);
+    const reason = this.forbidden(id)
+      ? 'Not allowed in this mission.'
+      : cannotAdd(this.loadout, id);
+    if (this.forbidden(id)) row.classList.add('forbidden');
     const slots = item.slots ? `${item.slots} slot${item.slots > 1 ? 's' : ''}` : 'worn';
     row.innerHTML = `
       <div class="gear-info">

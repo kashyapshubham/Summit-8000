@@ -51,6 +51,13 @@ describe('crevasses', () => {
     expect(onLadder(10, -48)).toBe(false);
   });
 
+  it('keeps the route corridor clear apart from the laddered crevasse', () => {
+    for (let z = -80; z < -20; z += 0.5) {
+      const c = crevasseAt(0, z, 1);
+      if (c) expect(c.id).toBe(0);
+    }
+  });
+
   it('keeps camp clear and hides some of them', () => {
     expect(crevasseAt(0, SPAWN_Z)).toBeNull();
     expect(CREVASSES.some((c) => c.hidden)).toBe(true);

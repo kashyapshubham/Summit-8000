@@ -183,11 +183,15 @@ export const CREVASSES: readonly Crevasse[] = (() => {
   for (let i = 1; i <= 10; i++) {
     const z = -64 + rand() * 36;
     if (Math.abs(z + 48) < 4) continue; // keep clear of the big one
+    let x = (rand() * 2 - 1) * 34;
+    const length = 6 + rand() * 12;
+    // Keep the route corridor (|x| < 4) open: the ladder must lead somewhere.
+    if (Math.abs(x) - length / 2 < 4) x = (x < 0 ? -1 : 1) * (length / 2 + 4.5);
     list.push({
       id: i,
-      x: (rand() * 2 - 1) * 34,
+      x,
       z,
-      length: 6 + rand() * 12,
+      length,
       width: 1.2 + rand() * 1.2,
       angle: (rand() - 0.5) * 0.5,
       hidden: rand() < 0.65,

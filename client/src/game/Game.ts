@@ -77,10 +77,11 @@ const TURN_RATE = 10;
 const ROPE_LENGTH = 30;
 const GRAVITY = 9.81;
 
-export type Outcome = 'summit' | 'retreat' | 'rescued' | 'died';
+export type Outcome = 'summit' | 'retreat' | 'rescued' | 'died' | 'complete' | 'failed';
 
 export interface ExpeditionResult {
   outcome: Outcome;
+  health: number;
   summited: boolean;
   cause: DamageCause | null;
   realSeconds: number;
@@ -90,6 +91,30 @@ export interface ExpeditionResult {
   anchorsPlaced: number;
   oxygenUsedL: number;
 }
+
+/** How a mission changes the start of an expedition. */
+export interface ExpeditionOptions {
+  /** Start position (defaults to Camp 4). */
+  start?: { x: number; z: number; heading?: number };
+  /** Clock at the start, in hours (default 4). */
+  startHour?: number;
+  /** Replace the room's weather, from seconds since the start. */
+  weather?: (elapsed: number) => Weather;
+  /** Opening message. */
+  intro?: string;
+  /** Free climb ends automatically back in camp after the summit; missions decide for themselves. */
+  freeClimb?: boolean;
+}
+
+export type GameEvent =
+  | { type: 'anchor'; x: number; y: number; z: number }
+  | { type: 'fall' }
+  | { type: 'crevasse' }
+  | { type: 'summit' }
+  | { type: 'step' }
+  | { type: 'hit' }
+  | { type: 'pickup' }
+  | { type: 'objective' };
 
 /** Live numbers the HUD shows each frame. */
 export interface HudState {
@@ -167,6 +192,16 @@ export class Game {
   private vitals: Vitals = initialVitals(0);
   private mode: Mode = 'camp';
   private elapsed = 0;
+  private startHour = 4;
+  private weatherOverride: ((elapsed: number) => Weather) | null = null;
+  private freeClimb = true;
+  private stepPhase = 0;
+  /** Paused: the world keeps drawing but nothing on the mountain moves. */
+  paused = false;
+  /** Called every frame during an expedition, before key presses are cleared. */
+  onFrame: (dt: number) => void = () => {};
+  /** Gameplay events, for missions and sound. */
+  onEvent: (e: GameEvent) => void = () => {};
   private food = 0;
   private drinks = 0;
   private anchorsLeft = 0;
@@ -263,7 +298,60 @@ export class Game {
 
   /** Weather right now, the same for everyone in the room. */
   weatherNow(): Weather {
+    if (this.weatherOverride && this.inExpedition) return this.weatherOverride(this.elapsed);
     return weatherAt(this.seed, Date.now() / 1000);
+  }
+
+  /** Clock on the mountain, in hours. */
+  hourNow(): number {
+    return gameHour(this.elapsed) - gameHour(0) + this.startHour;
+  }
+
+  get secondsElapsed(): number {
+    return this.elapsed;
+  }
+
+  get player(): { x: number; y: number; z: number } {
+    const p = this.local.position;
+    return { x: p.x, y: p.y, z: p.z };
+  }
+
+  get playerMode(): string {
+    return this.mode;
+  }
+
+  get vitalsNow(): Vitals {
+    return this.vitals;
+  }
+
+  /** Bearing to a point relative to where the camera looks, radians (0 = straight ahead). */
+  bearingTo(x: number, z: number): number {
+    const p = this.local.position;
+    const f = p.subtract(this.camera.position);
+    const a = Math.atan2(x - p.x, z - p.z) - Math.atan2(f.x, f.z);
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  }
+
+  addOxygen(litres: number): void {
+    this.vitals = { ...this.vitals, o2Gas: this.vitals.o2Gas + litres };
+  }
+
+  /** Give some of your oxygen away (e.g. to a stranded climber). Returns false when you have too little. */
+  giveOxygen(litres: number): boolean {
+    if (this.vitals.o2Gas < litres) return false;
+    this.vitals = { ...this.vitals, o2Gas: this.vitals.o2Gas - litres };
+    return true;
+  }
+
+  /** End the expedition from outside, e.g. a mission was won or lost. */
+  endMission(outcome: 'complete' | 'failed'): void {
+    if (this.mode === 'camp' || this.ended) return;
+    this.finish(outcome);
+  }
+
+  /** The scene's camera, for missions that place markers. */
+  get babylonScene(): Scene {
+    return this.scene;
   }
 
   get weatherSeed(): number {
@@ -273,8 +361,12 @@ export class Game {
   // ── Expedition lifecycle ───────────────────────────────────────────────────
 
   /** Leave Camp 4 with this loadout. */
-  beginExpedition(loadout: Loadout): void {
+  beginExpedition(loadout: Loadout, opts: ExpeditionOptions = {}): void {
     this.loadout = { ...loadout };
+    this.startHour = opts.startHour ?? 4;
+    this.weatherOverride = opts.weather ?? null;
+    this.freeClimb = opts.freeClimb ?? true;
+    this.paused = false;
     this.vitals = initialVitals(count(loadout, 'oxygenBottle'));
     if (!has(loadout, 'oxygenMask')) this.vitals.o2Flow = 0;
     this.oxygenStart = this.vitals.o2Gas;
@@ -299,13 +391,22 @@ export class Game {
     this.clipped = null;
     this.tentMesh?.dispose();
     this.tentMesh = null;
-    this.placeAtCamp();
+    if (opts.start) {
+      const { x, z } = opts.start;
+      this.local.setPose(x, heightAt(x, z), z, opts.start.heading ?? 0);
+      this.lastSafe.copyFrom(this.local.position);
+      this.camera.alpha = -Math.PI / 2 - (opts.start.heading ?? 0);
+    } else {
+      this.placeAtCamp();
+      this.camera.alpha = -Math.PI / 2;
+    }
     this.local.setGear(this.gearBits());
     this.local.setVisible(true);
     this.mode = 'move';
     this.input.clear();
     this.onMessage(
-      'You leave Camp 4 at 04:00 by headlamp. Head for the summit, then come back down.',
+      opts.intro ??
+        'You leave Camp 4 at 04:00 by headlamp. Head for the summit, then come back down.',
       'info',
     );
   }
@@ -336,10 +437,11 @@ export class Game {
     this.ended = true;
     const result: ExpeditionResult = {
       outcome,
+      health: Math.round(this.vitals.health),
       summited: this.summited,
       cause: outcome === 'died' ? this.vitals.lastDamage : null,
       realSeconds: this.elapsed,
-      clock: formatHour(gameHour(this.elapsed)),
+      clock: formatHour(this.hourNow()),
       maxAltitude: Math.round(this.maxAltitude),
       falls: this.falls,
       anchorsPlaced: this.anchorsPlaced,
@@ -365,8 +467,10 @@ export class Game {
     const dt = Math.min(this.engine.getDeltaTime() / 1000, 0.1);
     const weather = this.weatherNow();
 
-    if (this.inExpedition) this.updateExpedition(dt, weather);
-    else this.local.animate(dt, ClimberAction.Idle, 0);
+    if (this.inExpedition && !this.paused) {
+      this.updateExpedition(dt, weather);
+      if (this.inExpedition) this.onFrame(dt);
+    } else if (!this.inExpedition) this.local.animate(dt, ClimberAction.Idle, 0);
 
     this.updateRocks(dt);
     this.updateRope();
@@ -375,7 +479,7 @@ export class Game {
     const camY = this.mode === 'crevasse' ? heightAt(p.x, p.z) + 1.2 : p.y + 1.2;
     this.camera.target.copyFromFloats(p.x, camY, p.z);
 
-    const hour = this.inExpedition ? gameHour(this.elapsed) : 10;
+    const hour = this.inExpedition ? this.hourNow() : 10;
     const light = daylight(hour);
     const lampOn = this.inExpedition && has(this.loadout, 'headlamp') && light < 0.6;
     this.headlamp.intensity = lampOn ? 1.6 * (1 - light) : 0;
@@ -402,7 +506,7 @@ export class Game {
   private updateExpedition(dt: number, weather: Weather): void {
     this.elapsed += dt;
     const p = this.local.position;
-    const hour = gameHour(this.elapsed);
+    const hour = this.hourNow();
     const altitude = altitudeAt(p.y);
     this.maxAltitude = Math.max(this.maxAltitude, altitude);
 
@@ -500,6 +604,14 @@ export class Game {
 
     this.updateRockfall(dt, hour);
     this.updateMilestones(hour);
+    // Footstep sounds follow the walk cycle.
+    if (this.speedNow > 0.1 && this.mode === 'move') {
+      this.stepPhase += dt * (1.5 + this.speedNow * 2.4);
+      if (this.stepPhase > Math.PI) {
+        this.stepPhase -= Math.PI;
+        this.onEvent({ type: 'step' });
+      }
+    }
 
     this.local.setGear(this.gearBits());
     const act = this.currentAction();
@@ -550,6 +662,7 @@ export class Game {
       this.summited = true;
       this.mode = 'summit';
       this.summitTimer = 4;
+      this.onEvent({ type: 'summit' });
       this.onMessage(`Summit! 8,849 m at ${formatHour(hour)}. Now get down alive.`, 'good');
     }
     if (!this.turnaroundWarned && hour >= TURNAROUND_HOUR) {
@@ -565,7 +678,7 @@ export class Game {
       this.darkWarned = true;
       this.onMessage('Night is falling. The cold deepens.', 'warn');
     }
-    if (this.summited && p.z < CAMP_ZONE_Z && this.mode === 'move') {
+    if (this.freeClimb && this.summited && p.z < CAMP_ZONE_Z && this.mode === 'move') {
       this.onMessage('Back in Camp 4. You did it.', 'good');
       this.finish('summit');
     }
@@ -711,6 +824,7 @@ export class Game {
         mat.emissiveColor = new Color3(0.3, 0.12, 0);
         mesh.material = mat;
         const anchor = { pos, mesh };
+        this.onEvent({ type: 'anchor', x: pos.x, y: pos.y, z: pos.z });
         this.anchors.push(anchor);
         this.clipped = anchor;
         this.onMessage(
@@ -947,6 +1061,7 @@ export class Game {
   private slip(reason: 'ice' | 'tired' | 'gust' | 'exhaustion' | 'rock'): void {
     const p = this.local.position;
     this.falls++;
+    this.onEvent({ type: 'fall' });
     const messages = {
       ice: 'Your boots skate on bare ice. You fall!',
       tired: 'Your legs give way. You fall!',
@@ -1030,6 +1145,7 @@ export class Game {
     } else {
       this.falls++;
     }
+    this.onEvent({ type: 'crevasse' });
     const p = this.local.position;
     const surface = heightAt(p.x, p.z);
     const caught = this.clipped && Vector3.Distance(this.clipped.pos, p) < ROPE_LENGTH;
@@ -1151,6 +1267,7 @@ export class Game {
         Math.abs(r.y - p.y - 1) < 1.5
       ) {
         r.hit = true;
+        this.onEvent({ type: 'hit' });
         this.vitals = injure(this.vitals, 18, 'rockfall', has(this.loadout, 'helmet'));
         this.onMessage(
           has(this.loadout, 'helmet') ? 'A rock cracks off your helmet!' : 'A rock hits you!',
@@ -1225,7 +1342,7 @@ export class Game {
     if (has(l, 'rope')) bits |= GearBits.rope;
     if (has(l, 'helmet')) bits |= GearBits.helmet;
     if (has(l, 'downSuit')) bits |= GearBits.downSuit;
-    if (has(l, 'headlamp') && this.inExpedition && daylight(gameHour(this.elapsed)) < 0.6)
+    if (has(l, 'headlamp') && this.inExpedition && daylight(this.hourNow()) < 0.6)
       bits |= GearBits.headlampOn;
     return bits;
   }
@@ -1234,7 +1351,7 @@ export class Game {
     const p = this.local.position;
     const weather = this.weatherNow();
     const altitude = altitudeAt(p.y);
-    const hour = this.inExpedition ? gameHour(this.elapsed) : 10;
+    const hour = this.inExpedition ? this.hourNow() : 10;
     let surface: HudState['surface'] = surfaceAt(p.x, p.z);
     if (this.mode === 'crevasse') surface = 'crevasse';
     else if (onLadder(p.x, p.z) && crevasseAt(p.x, p.z)) surface = 'ladder';

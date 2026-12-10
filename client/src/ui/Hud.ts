@@ -161,12 +161,16 @@ export class Hud {
       retreat: r.summited ? 'Summit, and back alive' : 'You turned back',
       rescued: 'Rescued',
       died: 'You died on the mountain',
+      complete: 'Mission complete',
+      failed: 'Mission failed',
     } as const;
     const texts = {
       summit: 'Summit is optional; getting down is mandatory. You managed both.',
       retreat: 'Turning back is what keeps climbers alive. The mountain will be there next season.',
       rescued: 'A rescue team brought you down. Your expedition is over, but you are alive.',
       died: causeText(r.cause),
+      complete: '',
+      failed: '',
     } as const;
     $('out-title').textContent = titles[r.outcome];
     $('out-text').textContent = texts[r.outcome];
